@@ -107,6 +107,32 @@ export const hgProvider: PaymentProvider = {
     return n;
   },
 
+  async listAccounts() {
+    const p = await cfg();
+    if (p.mode === 'mock') {
+      // the same accounts as local/hg-sim/accounts.json
+      return [
+        { id: '7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f01', name: 'AR main', country: 'AR', currency: 'ARS', status: 'Operativa', balance: 1_000_000, number: '0000003100000000000001' },
+        { id: '7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f02', name: 'AR payouts', country: 'AR', currency: 'ARS', status: 'Operativa', balance: 150_000, number: '0000003100000000000002' },
+        { id: '7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f03', name: 'BR main', country: 'BR', currency: 'BRL', status: 'Operativa', balance: 500_000, number: '0000003100000000000003' },
+        { id: '7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f04', name: 'AR blocked', country: 'AR', currency: 'ARS', status: 'Bloqueada', balance: 999_999, number: '0000003100000000000004' },
+      ];
+    }
+    const { data } = await call<{ data?: Array<Record<string, unknown>> }>('GET', '/accounts');
+    return (data.data ?? []).map((a) => {
+      const bal = Number(a.netBalance ?? a.balance);
+      return {
+        id: String(a.id ?? ''),
+        name: String(a.name ?? ''),
+        country: typeof a.country === 'string' ? a.country : null,
+        currency: typeof a.currency === 'string' ? a.currency : null,
+        status: typeof a.status === 'string' ? a.status : null,
+        balance: Number.isFinite(bal) ? bal : null,
+        number: typeof a.number === 'string' && a.number ? a.number : null,
+      };
+    });
+  },
+
   mapCheckoutStatus(status) {
     switch (status.toLowerCase()) {
       case 'completed': return 'paid';

@@ -80,6 +80,9 @@ generic "There was an error processing the request".
 | `admin-queue-list` | `/api/v1/payments/admin/withdrawals/queue` | GET | operator |
 | `admin-queue-run` | `/api/v1/payments/admin/withdrawals/queue/run` | POST | operator |
 | `admin-payments-prioritize` | `/api/v1/payments/admin/payments/{id}/priority` | PUT | operator |
+| `admin-provider-accounts` | `/api/v1/payments/admin/provider/accounts` | GET | operator (root only) |
+| `admin-transfers-create` | `/api/v1/payments/admin/provider/transfers` | POST | operator (root only) |
+| `admin-transfers-list` | `/api/v1/payments/admin/provider/transfers` | GET | operator (root only) |
 | `admin-player-get` | `/api/v1/payments/admin/players/{partyId}` | GET | operator |
 | `admin-player-limits-update` | `/api/v1/payments/admin/players/{partyId}/limits` | PUT | operator |
 | `admin-player-block` | `/api/v1/payments/admin/players/{partyId}/blocks` | POST | operator |
@@ -440,6 +443,47 @@ For a withdrawal that is `processing` **without a provider reference** (its
 The operator finds the transfer at the provider by its external id, which is
 the payment `id`. Returns the `Payment`. 422 `INVALID_STATE` for any other
 payment or when a reference already exists (those resolve on their own).
+
+### `admin-provider-accounts` — GET `/api/v1/payments/admin/provider/accounts`
+
+The provider accounts the deployment's credential can use, for the
+`withdrawalAccountId` / `depositAccountId` pickers in the settings. Root
+operators only (403 otherwise). Ids are the provider's (UUIDs); show the
+`name` with the last 4 of the id.
+
+```jsonc
+{ "default": "7f1c2a40-...-0a5e8d3b1f01",   // the deployment's account, used when a setting is null
+  "accounts": [
+    { "id": "7f1c2a40-...-0a5e8d3b1f01", "name": "AR main", "country": "AR", "currency": "ARS", "status": "Operativa", "balance": 1000000 }
+  ] }
+```
+
+### `admin-transfers-create` — POST · `admin-transfers-list` — GET `/api/v1/payments/admin/provider/transfers`
+
+Move money from one provider account to another (for example to fund the
+payout account). Root operators only. The provider has no ledger move between
+own accounts: the move is a transfer request from the source account to the
+destination account's CBU/CVU, so the provider's outbound fee may apply and it
+completes asynchronously like a withdrawal.
+
+```jsonc
+// POST body
+{ "fromAccountId": "<uuid>", "toAccountId": "<uuid>", "amount": 50000, "note": "Top up the payout account" }
+
+// response (also each item of the GET list, newest first, up to 100)
+{ "id": "...", "fromAccountId": "<uuid>", "fromName": "AR main", "toAccountId": "<uuid>", "toName": "AR payouts",
+  "currency": "ARS", "amount": 50000,
+  "status": "processing",            // processing | completed | failed | cancelled
+  "providerRef": "...", "providerStatus": "PROCESSING", "errorCode": null, "note": "...",
+  "createdBy": "<partyId>", "createdByName": "...", "createdAt": "...", "updatedAt": "...", "completedAt": null }
+```
+
+400 `VALIDATION_ERROR` when an account is unknown, both are the same, the
+currencies differ or the destination has no CBU/CVU; 422 `INVALID_STATE` when
+the source account is not operative; 422 `INSUFFICIENT_FUNDS` when the source
+account cannot cover it (the move is recorded as `failed`, `PROVIDER_FUNDS`).
+A `processing` move is closed by the provider's webhook or by the re-check the
+GET performs on moves not refreshed for a minute.
 
 ### `admin-queue-list` — GET `/api/v1/payments/admin/withdrawals/queue`
 

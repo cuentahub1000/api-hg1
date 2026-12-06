@@ -1,0 +1,11 @@
+{
+  "headers": {
+    "authorization": "Bearer <jwt>"
+  },
+  "body": {
+    "fromAccountId": "7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f01",
+    "toAccountId": "7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f02",
+    "amount": 50000,
+    "note": "Top up the payout account"
+  }
+}

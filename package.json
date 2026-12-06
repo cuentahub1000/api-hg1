@@ -14,6 +14,7 @@
     "server": "tsc -p tsconfig.server.json && node --env-file-if-exists=.env dist/server/index.js",
     "migrate": "tsc -p tsconfig.server.json && node --env-file-if-exists=.env dist/scripts/migrate.js",
     "local": "node --env-file=local/lambda.env --watch-path=lambdas --watch-path=local/server.cts local/server.cts",
+    "hg-sim": "node --watch-path=local/hg-sim/server.cts local/hg-sim/server.cts",
     "migrate:local": "tsc -p tsconfig.server.json && DB_USER=payments DB_PASSWORD=payments node --env-file=local/lambda.env dist/scripts/migrate.js"
   },
   "dependencies": {

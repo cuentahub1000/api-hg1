@@ -36,6 +36,9 @@ import { handler as adminPaymentsResolve } from '../lambdas/admin-payments-resol
 import { handler as adminQueueList } from '../lambdas/admin-queue-list';
 import { handler as adminQueueRun } from '../lambdas/admin-queue-run';
 import { handler as adminPaymentsPrioritize } from '../lambdas/admin-payments-prioritize';
+import { handler as adminProviderAccounts } from '../lambdas/admin-provider-accounts';
+import { handler as adminTransfersCreate } from '../lambdas/admin-transfers-create';
+import { handler as adminTransfersList } from '../lambdas/admin-transfers-list';
 import { runQueue } from '../lambdas/_domain/queue';
 import { handler as webhook } from '../lambdas/webhook';
 
@@ -61,6 +64,9 @@ const HANDLERS: Record<string, Handler> = {
   'admin-queue-list': adminQueueList as Handler,
   'admin-queue-run': adminQueueRun as Handler,
   'admin-payments-prioritize': adminPaymentsPrioritize as Handler,
+  'admin-provider-accounts': adminProviderAccounts as Handler,
+  'admin-transfers-create': adminTransfersCreate as Handler,
+  'admin-transfers-list': adminTransfersList as Handler,
   webhook: webhook as unknown as Handler,
 };
 

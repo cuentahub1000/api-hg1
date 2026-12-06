@@ -113,7 +113,7 @@ async function build(): Promise<PaymentsConfig> {
       apiUrl: stripSlash(env.PROVIDER_SANDBOX_URL ?? 'http://127.0.0.1:9500'),
       apiToken: '',
       webhookSecret: env.PROVIDER_WEBHOOK_SECRET ?? '',
-      accountId: 'sandbox',
+      accountId: '7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f01',
       webhookUrl: '',
       country: (env.PAYMENTS_COUNTRY ?? 'AR').toUpperCase(),
     };

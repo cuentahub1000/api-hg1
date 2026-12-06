@@ -15,6 +15,7 @@ import { AuthError, NotConfiguredError, PaymentsError, ValidationError } from '.
 import { maskBody } from '../_common/http';
 import { log } from '../_common/logger';
 import { adoptPayoutRef, applyCheckout, applyPayout } from './payments';
+import { applyTransfer } from './transfers';
 import { paymentIdForRef, recordWebhook } from './provider-log';
 import { verifySignature } from './providers/hg';
 
@@ -91,8 +92,11 @@ async function process(rawBody: string, signatureHeader: string | undefined, tra
       handled = `checkout:${status}`;
     } else if (topic === 'TRANSACTION_REQUEST' && ref) {
       const status = str(body.status);
-      await applyPayout(ref, status, 'provider', { errorCode: str(body.errorCode) || null });
-      handled = `payout:${status}`;
+      const errorCode = str(body.errorCode) || null;
+      const payment = await applyPayout(ref, status, 'provider', { errorCode });
+      // not a player's withdrawal: a move between the operator's provider accounts?
+      if (!payment && await applyTransfer(ref, status, errorCode, str(body.externalID) || null)) handled = `transfer:${status}`;
+      else handled = `payout:${status}`;
     }
     await db.execute('UPDATE webhook_inbox SET processed_at = now(), result = $2 WHERE id = $1', [inserted.id, handled]);
   } catch (err) {

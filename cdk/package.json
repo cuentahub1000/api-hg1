@@ -43,7 +43,10 @@
     "deploy:admin-queue-list": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminQueueList -c config=$envName",
     "deploy:admin-queue-run": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminQueueRun -c config=$envName",
     "deploy:admin-payments-prioritize": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminPaymentsPrioritize -c config=$envName",
-    "deploy:queue-run": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgQueueRun -c config=$envName"
+    "deploy:queue-run": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgQueueRun -c config=$envName",
+    "deploy:admin-provider-accounts": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminProviderAccounts -c config=$envName",
+    "deploy:admin-transfers-create": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminTransfersCreate -c config=$envName",
+    "deploy:admin-transfers-list": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminTransfersList -c config=$envName"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

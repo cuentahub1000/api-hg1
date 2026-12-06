@@ -197,3 +197,22 @@ Not committed, not deployed.
   in use, so editing any `payments-*` / `provider-*` parameter blocked every
   deploy. The resource group now deploys after the function stacks (needed
   once to drop the exports; harmless afterwards).
+
+- hg.cash API simulator `local/hg-sim/` (`npm run hg-sim`, port 9600): a
+  standalone fake of the provider's endpoints (accounts/balance, checkouts
+  with hosted page, transactions with INSUFFICIENT_NET_BALANCE /
+  DUPLICATE_EXTERNAL_ID, status, signed webhooks with retries) so api-hg is
+  exercised in `live` mode locally. App code untouched.
+
+- `admin-provider-accounts` (GET, root operators): the provider accounts
+  (`GET /accounts`: id, name, country, currency, status, net balance) plus the
+  deployment default, so the settings pick `withdrawalAccountId` /
+  `depositAccountId` from a list instead of a typed id.
+
+- Moving funds between provider accounts (sql/011 `fund_transfer`,
+  `admin-transfers-create` / `admin-transfers-list`, root operators): a
+  transfer request from the source account to the destination account's
+  CBU/CVU (the provider has no own-account ledger move), followed by webhook
+  (`TRANSACTION_REQUEST` for a non-payment reference) or by the re-check on
+  listing. Insufficient funds answers 422 INSUFFICIENT_FUNDS. The simulator
+  credits the destination account when the transfer completes.

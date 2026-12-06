@@ -36,6 +36,9 @@ export interface Payout {
   raw?: unknown;
 }
 
+/** A provider account as the settings pickers show it. `balance` is the net balance usable for transfers. */
+export interface ProviderAccount { id: string; name: string; country: string | null; currency: string | null; status: string | null; balance: number | null; /** the account's CBU/CVU: where a transfer to it goes */ number: string | null }
+
 export interface CreateCheckoutInput { paymentId: string; amount: number; payer?: Payer; locale?: string; country: string; successUrl: string; cancelUrl: string; /** provider account to open the checkout on; null = let the provider pick */ accountId?: string | null }
 export interface CreatePayoutInput { paymentId: string; amount: number; destination: Destination; concept?: string; /** provider account to pay from; default = the deployment's */ accountId?: string | null }
 
@@ -49,6 +52,8 @@ export interface PaymentProvider {
   getPayout(ref: string, paymentId?: string): Promise<Payout | null>;
   /** Balance usable for payouts on a provider account (null = the deployment's). */
   getBalance(accountId: string | null): Promise<number>;
+  /** The provider accounts the credential can use (for the settings' account pickers). */
+  listAccounts(): Promise<ProviderAccount[]>;
   /** Our status for one of the provider's checkout statuses; null = no change. */
   mapCheckoutStatus(status: string): 'paid' | 'under_review' | 'rejected' | 'expired' | 'cancelled' | 'pending' | null;
   /** Our outcome for one of the provider's payout statuses; null = still on its way. */

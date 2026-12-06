@@ -52,6 +52,9 @@ export const ROUTES: readonly RouteSpec[] = [
   { slug: 'admin-queue-list',          method: 'GET',  resource: '/api/v1/payments/admin/withdrawals/queue',          audience: 'operator', timeoutSec: 20 },
   { slug: 'admin-queue-run',           method: 'POST', resource: '/api/v1/payments/admin/withdrawals/queue/run',      audience: 'operator', timeoutSec: 60 },
   { slug: 'admin-payments-prioritize', method: 'PUT',  resource: '/api/v1/payments/admin/payments/{id}/priority',     audience: 'operator' },
+  { slug: 'admin-provider-accounts',   method: 'GET',  resource: '/api/v1/payments/admin/provider/accounts',          audience: 'operator', timeoutSec: 20 },
+  { slug: 'admin-transfers-create',    method: 'POST', resource: '/api/v1/payments/admin/provider/transfers',         audience: 'operator', timeoutSec: 30 },
+  { slug: 'admin-transfers-list',      method: 'GET',  resource: '/api/v1/payments/admin/provider/transfers',         audience: 'operator', timeoutSec: 30 },
 
   // --- operator: per-player limits and blocks ---------------------------
   { slug: 'admin-player-get',           method: 'GET',  resource: '/api/v1/payments/admin/players/{partyId}',         audience: 'operator' },

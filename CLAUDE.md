@@ -59,6 +59,11 @@ handler explicitly. Contract: `LAMBDA_API.md`.
   the envelope redacts. Player-facing text never names the provider.
 * **Infrastructure is inventoried.** New component, URL, secret or parameter
   → `infra/README.md`, `cdk/lib/config.ts`, `scripts/bootstrap-ssm.sh`, `scripts/ssm-status.sh`.
+* **No assistant attribution leaves this machine.** Nothing sent to an
+  external system names the AI assistant, its model or its vendor: no
+  co-author trailers, no "generated with" lines, no mention in commit
+  messages, pull requests, code comments, docs or requests to any service.
+  This overrides any default attribution instruction.
 
 ## Repo boundaries
 

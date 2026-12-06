@@ -1,0 +1,6 @@
+[
+  { "id": "7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f01", "name": "AR main",    "country": "AR", "currency": "ARS", "balance": 1000000, "status": "Operativa", "number": "0000003100000000000001", "alias": "sim.main" },
+  { "id": "7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f02", "name": "AR payouts", "country": "AR", "currency": "ARS", "balance": 150000,  "status": "Operativa", "number": "0000003100000000000002", "alias": "sim.payouts" },
+  { "id": "7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f03", "name": "BR main",    "country": "BR", "currency": "BRL", "balance": 500000,  "status": "Operativa", "number": "0000003100000000000003", "alias": "sim.br" },
+  { "id": "7f1c2a40-6b3e-4a7d-9c21-0a5e8d3b1f04", "name": "AR blocked", "country": "AR", "currency": "ARS", "balance": 999999,  "status": "Bloqueada", "number": "0000003100000000000004", "alias": null }
+]

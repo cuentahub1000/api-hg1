@@ -10,3 +10,5 @@ local/lambda.env
 local/secrets.json
 local/dist/
 local/shim.log
+local/hg-sim/state.json
+local/hg-sim.log
