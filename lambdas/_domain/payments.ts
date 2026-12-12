@@ -2,7 +2,8 @@
  * The payment lifecycle. Every state change goes through here, writes the
  * row and an event, and talks to the wallet / provider through their clients
  * only. The `payment` row is ours; the provider's side of it (reference,
- * status, hosted page) is `payment_provider`.
+ * status, hosted page) is `payment_provider`. The events that mark a status
+ * are published to the platform afterwards (`events.ts`).
  *
  * Deposit:    pending -> (paid) -> awaiting_approval -> completed | rejected
  *                     -> under_review | expired | cancelled | failed
@@ -32,6 +33,7 @@ import { SERVICE, asCaller } from './wallet';
 import { logsFor, type ProviderLogView } from './provider-log';
 import { getSettings, needsHold } from './settings';
 import { checkBlock, checkLimits } from './players';
+import { noteEvent } from './events';
 import {
   adminView, isFinal, moneyParam, playerView, PAYMENT_SELECT,
   type Destination, type Payer, type PaymentAdminView, type PaymentEventRow, type PaymentKind, type PaymentRow, type PaymentStatus, type PaymentView,
@@ -155,6 +157,8 @@ export async function assertPartyInScope(ctx: SecurityContext, partyId: string):
 
 async function addEvent(q: Queryable, paymentId: string, actor: string, type: string, data?: unknown, actorName?: string | null): Promise<void> {
   await q.execute('INSERT INTO payment_event (payment_id, actor, actor_name, type, data) VALUES ($1, $2, $3, $4, $5)', [paymentId, actor, actorName ?? null, type, data === undefined ? null : JSON.stringify(data)]);
+  // The row is also the outbox entry; the handler publishes it when its work is over (`events.ts`).
+  noteEvent(paymentId);
 }
 
 /** `operator:<partyId>` plus the name the back-office shows. */

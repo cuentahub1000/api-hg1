@@ -5,6 +5,8 @@
  *   /<env>/<Name>                    platform-owned (VpcId, PrivateSubnet1/2,
  *                                    ClientSecurityGroupId, DatabaseClientSecurityGroupId,
  *                                    MainOtelEndpoint,
+ *                                    SNSHooksTopicARN: the hooks topic payment events
+ *                                    are published to (optional),
  *                                    ApiAuthDatabaseReadOnlyHost/Port/Name: the api-auth
  *                                    DB read for the session check,
  *                                    ApiSecurityDatabaseReadOnlyHost/Port/Name: the
@@ -14,6 +16,7 @@
  *       payments-country, payments-currency, payments-return-url, payments-cancel-url,
  *       wallet-mode (lambda|http), wallet-env (optional: env whose wallet to call), wallet-api-url,
  *       wallet-invoker-policy-arn (optional override), lambda-sg-ids, otel-endpoint,
+ *       sns-hooks-topic-arn (optional override of SNSHooksTopicARN; 'none' = no events),
  *       db-instance-type (RDS class of the payments database, default t4g.micro),
  *       webhook-domain, webhook-hosted-zone-id, webhook-hosted-zone-name
  *       (public webhook on CloudFront, stack <env>-HgWebhookEdge, deployed by deploy:webhook-edge only)
@@ -44,6 +47,13 @@ export interface EnvConfig {
   /** OTel collector: a literal override from `otel-endpoint`, else '' and `otelEndpointParam` names the platform parameter. */
   readonly otelEndpoint: string;
   readonly otelEndpointParam: string;
+  /**
+   * SSM parameter holding the ARN of the hooks topic payment events go to:
+   * the app's `sns-hooks-topic-arn` when set, else the platform's
+   * `SNSHooksTopicARN`. '' = no topic (neither exists, or the override is
+   * 'none'): the functions deploy without the grant and publish nothing.
+   */
+  readonly snsHooksTopicParam: string;
   readonly jwtSecretName: string;
   readonly paymentsSecretName: string;
   readonly dbSecretName: string;
@@ -115,6 +125,10 @@ export function loadConfig(scope: Construct, envName: string): EnvConfig {
 
   const sgIds = synth('lambda-sg-ids');
   const otelOverride = synth('otel-endpoint');
+  const snsOverride = synth('sns-hooks-topic-arn');
+  let snsHooksTopicParam = '';
+  if (isPresent(snsOverride)) snsHooksTopicParam = snsOverride.trim().toLowerCase() === 'none' ? '' : `${root}/sns-hooks-topic-arn`;
+  else if (isPresent(platformSynth('SNSHooksTopicARN'))) snsHooksTopicParam = `${platformRoot}/SNSHooksTopicARN`;
 
   const plainEnvParams: Record<string, string> = {};
   for (const [envVar, ssmName] of PLAIN_PARAMS) {
@@ -144,6 +158,7 @@ export function loadConfig(scope: Construct, envName: string): EnvConfig {
     lambdaSgParams: isPresent(sgIds) ? [] : [`${platformRoot}/ClientSecurityGroupId`, `${platformRoot}/DatabaseClientSecurityGroupId`],
     otelEndpoint: isPresent(otelOverride) && otelOverride !== 'none' ? otelOverride : '',
     otelEndpointParam: isPresent(otelOverride) || !isPresent(platformSynth('MainOtelEndpoint')) ? '' : `${platformRoot}/MainOtelEndpoint`,
+    snsHooksTopicParam,
     jwtSecretName: `${envName}/JWTSecret`,
     paymentsSecretName: `${envName}/HgSecrets`,
     dbSecretName: `${envName}/HgDatabase/postgres`,

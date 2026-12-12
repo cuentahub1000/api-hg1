@@ -13,6 +13,8 @@
 #   WALLET_MODE (lambda|http) WALLET_ENV (optional: another environment's wallet) WALLET_API_URL
 #   WALLET_INVOKER_POLICY_ARN (optional override; default /<env>/api-wallet-lambda/invoker-policy-arn)
 #   LAMBDA_SG_IDS OTEL_ENDPOINT (optional)
+#   SNS_HOOKS_TOPIC_ARN (optional override: payment events go to this topic instead of the
+#                        platform's /<env>/SNSHooksTopicARN; 'none' publishes no events)
 #   DB_INSTANCE_TYPE (RDS class of the payments database; default t4g.micro)
 #   WEBHOOK_DOMAIN WEBHOOK_HOSTED_ZONE_ID WEBHOOK_HOSTED_ZONE_NAME
 #       public webhook on CloudFront (deploy:webhook-edge): the custom domain and the
@@ -24,6 +26,7 @@
 # NOT written here, platform-owned, must exist before any `cdk deploy`:
 #   /<env>/VpcId /<env>/PrivateSubnet1 /<env>/PrivateSubnet2
 #   /<env>/ClientSecurityGroupId (optional)   <env>/JWTSecret (secret)
+#   /<env>/SNSHooksTopicARN (optional: the hooks topic payment events are published to)
 #   /<env>/ApiSecurityDatabaseReadOnlyHost /<env>/ApiSecurityDatabasePort /<env>/ApiSecurityDatabaseName
 #   <env>/ApiSecurityDatabaseReadOnlySecret (secret)   — api-security, read for session + feature checks
 # Written by the database stack, not here: db-host db-port db-name db-secret-name db-sg-id.
@@ -56,6 +59,7 @@ put wallet-api-url            "${WALLET_API_URL:-}"
 put wallet-invoker-policy-arn "${WALLET_INVOKER_POLICY_ARN:-}"
 put lambda-sg-ids             "${LAMBDA_SG_IDS:-}"
 put otel-endpoint             "${OTEL_ENDPOINT:-}"
+put sns-hooks-topic-arn       "${SNS_HOOKS_TOPIC_ARN:-}"
 put db-instance-type          "${DB_INSTANCE_TYPE:-t4g.micro}"
 put webhook-domain            "${WEBHOOK_DOMAIN:-}"
 put webhook-hosted-zone-id    "${WEBHOOK_HOSTED_ZONE_ID:-}"

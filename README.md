@@ -22,6 +22,10 @@ decisions and progress in [`docs/WORKLOG.md`](docs/WORKLOG.md).
   and `cancelled` release the blocked amount.
 * **Holds and limits** are per tenant (root of the chain) and editable from
   the back-office (`admin-settings-*`).
+* **Events**: every status a payment reaches is published to the platform
+  hooks topic (SNS) as `{ event: "API-HG:<KIND>:<STATUS>", payload }`, the
+  envelope api-auth uses. `payment_event` is the outbox, so a publish that
+  fails is retried until it is accepted (`LAMBDA_API.md`, "Events").
 
 The wallet is reached **only through its API** (`parties-get`,
 `operations-create`, `operations-transition`) with this service's own wallet
@@ -41,6 +45,7 @@ lambdas/
     wallet.ts       the wallet client (lambda invoke or http, x-api-key)
     provider.ts     the hg.cash client (checkouts, payouts, webhook signature)
     webhook.ts      webhook intake: HMAC, inbox, dispatch
+    events.ts       payment events: which audit rows are published, the outbox flush and sweep
   <slug>/index.ts   one file per function; migrate/ applies sql/; queue-run/ pays the withdrawal queue (scheduled, no route)
 server/             HTTP runtime (Kubernetes / local shim)
 sql/                migrations, applied in name order once
@@ -135,3 +140,7 @@ back-office's.
   "wallet".
 * Every state change writes a `payment_event`; the webhook inbox keeps every
   delivery (deduplicated by body hash).
+* Events are published from the outbox, after the work, never inside it
+  (`_domain/events.ts`): a publish problem never fails or undoes a payment,
+  and a status is never announced by calling SNS directly from the lifecycle.
+  The published payload carries ids, amount and status only.

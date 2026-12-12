@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | 1 | Functions `<env>-hg-<slug>` (every route in `lambdas/_routes.ts` + `migrate` + `queue-run`), ARM64 Node 22, in the platform VPC | CDK stacks `<env>-ApiHg<Slug>` | front-self (player), backoffice (operator), the provider (webhook), EventBridge (`queue-run`) | nothing persistent |
 | 1b | EventBridge rule `<env>-hg-queue-run-schedule`, `rate(1 minute)` → `<env>-hg-queue-run` (pays the withdrawal queues from the provider account balance; the HTTP runtime does the same on an in-process timer) | stack `<env>-ApiHgQueueRun` | the queue | — |
-| 2 | Execution roles `<env>-hg-<slug>-exec` | same stacks | the functions | own log group, read of the three secrets, wallet invoker policy, VPC ENI |
+| 2 | Execution roles `<env>-hg-<slug>-exec` | same stacks | the functions | own log group, read of the three secrets, wallet invoker policy, `sns:Publish` on the hooks topic (13b), VPC ENI |
 | 3 | Security group `<env>-hg-<slug>-egress` per function + ingress rule on the database SG | same stacks | functions → database | — |
 | 4 | Webhook Function URL (auth NONE, HMAC-verified in code) | stack `<env>-ApiHgWebhook`; published at `/<env>/api-hg-lambda/webhook-function-url` | hg.cash callbacks | — |
 | 5 | RDS Postgres 16 `<env>-hg-postgres` (class from SSM `db-instance-type`, default t4g.micro; 20 GB gp3, single AZ by default, prod Multi-AZ via `cdk.json` `paymentsDatabase`), database `payments`, TLS forced, encrypted, snapshot on removal | CDK stack `<env>-HgDatabase` | the functions only | `payment`, `payment_event`, `webhook_inbox`, `payment_settings`, `player_limits`, `player_block`, `provider_log`, `schema_migrations` |
@@ -18,6 +18,7 @@
 | 11 | Resource group `<env>-api-hg-lambda` (tags Application=api-hg-lambda, Environment) | same stack | console / cost | — |
 | 12 | Log groups `/aws/lambda/<env>-hg-<slug>`, 14 days, destroyed with the stack (`RETAIN_LOG_GROUPS=true` to keep) | function stacks | CloudWatch | logs |
 | 13 | Wallet invoker policy `/<env>/api-wallet-lambda/invoker-policy-arn` (owned by wallet-lambda) | read at deploy | execution roles when `WALLET_MODE=lambda` | — |
+| 13b | Hooks topic (SNS, platform-owned): ARN at `/<env>/SNSHooksTopicARN`, or the app override `/<env>/api-hg-lambda/sns-hooks-topic-arn` (`none` = no events). Nothing is created here | read at deploy; functions get `SNS_HOOKS_TOPIC_ARN`, `USE_SNS_EVENTS=true` | every function but `migrate` publishes payment events `API-HG:<KIND>:<STATUS>`; `queue-run` (every minute) retries what was not accepted. The HTTP runtime needs the same two variables and credentials allowed to publish | — (the outbox is `payment_event.published_at`, in 5) |
 | 14 | ACM certificate for `webhook-domain` (DNS-validated in Route 53 zone `webhook-hosted-zone-id`), CloudFront distribution on that domain, origin = webhook Function URL, Route 53 alias, response headers policy `<env>-hg-webhook-edge` (drops `Server`; CloudFront cannot remove `x-amzn-*`), CloudFront function `<env>-hg-webhook-edge-deny` (403 off the webhook path); publishes `webhook-public-url` | CDK stack `<env>-HgWebhookEdge`, deployed only by `deploy:webhook-edge`, never by `deploy:all` | the provider | — |
 | 15 | Local: Postgres container `hg-postgres` on 5433 (`infra/docker-compose.yml`) | developer machine | `npm run server` | local data |
 
@@ -25,7 +26,8 @@ Platform-owned, must exist before deploying: `/<env>/VpcId`,
 `/<env>/PrivateSubnet1`, `/<env>/PrivateSubnet2`, optional
 `/<env>/ClientSecurityGroupId`, `/<env>/DatabaseClientSecurityGroupId` (the
 shared database cluster admits it on 5432; the api-security reads need it),
-`/<env>/MainOtelEndpoint`, secret
+`/<env>/MainOtelEndpoint`, optional `/<env>/SNSHooksTopicARN` (without it, and
+without the app override, no payment event is published), secret
 `<env>/JWTSecret`.
 
 External: hg.cash API (`PROVIDER_API_URL`, production `https://hg.cash/api/v1`),
@@ -42,6 +44,8 @@ changed parameter redeploys the functions and nothing else.
 
 ## Not here
 
-No Redis, no SNS, no API Gateway. The provider reaches the webhook through a
+No Redis, no API Gateway, no SNS topic or subscription of its own (payment
+events go to the platform's hooks topic; who subscribes is the platform's
+business). The provider reaches the webhook through a
 Lambda Function URL (or `provider-webhook-url` when an ingress fronts the HTTP
 runtime). The wallet database is never touched.

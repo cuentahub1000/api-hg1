@@ -17,6 +17,7 @@ import { log } from '../_common/logger';
 import { GENERIC_MESSAGE } from '../_common/redact';
 import { fail, ok, type Envelope } from '../_common/response';
 import { receive, type WebhookResult } from '../_domain/webhook';
+import { flushEvents } from '../_domain/events';
 
 interface WebhookEvent {
   headers?: Record<string, unknown>;
@@ -31,6 +32,7 @@ type FunctionUrlResponse = { statusCode: number; headers: Record<string, string>
 export async function handler(event: WebhookEvent = {}): Promise<Envelope<WebhookResult> | FunctionUrlResponse> {
   const fromUrl = Boolean(event.requestContext?.http);
   const envelope = await run(event);
+  await flushEvents(); // the statuses this callback moved, published before answering
   if (!fromUrl) return envelope;
   return {
     statusCode: envelope.ok ? 200 : envelope.statusCode,

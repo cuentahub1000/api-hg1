@@ -52,6 +52,12 @@ handler explicitly. Contract: `LAMBDA_API.md`.
 * **Money moves in the wallet, state lives here.** Deposit credits only on
   `completed`; withdrawals block at creation; every leave-without-money path
   cancels the wallet operation. Keep that mapping in `payments.ts`.
+* **Events leave through the outbox.** A status is announced by the
+  `payment_event` row the lifecycle writes; `_domain/events.ts` publishes it
+  after the work (handler wrapper, webhook, `queue-run`) and retries until SNS
+  accepts it. Never publish from inside the lifecycle or a transaction, never
+  let a publish failure fail a request, and keep the payload to ids, amount
+  and status.
 * **Credentials stay here.** Provider token, webhook secret, wallet key and
   DB password come from env or Secrets Manager (`_common/config.ts`,
   `_common/db.ts`); never returned, never logged.

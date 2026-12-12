@@ -522,3 +522,60 @@ signature header; unsigned or badly signed calls are 401. Idempotent: a
 delivery already processed answers 200 without side effects. Every delivery,
 accepted or refused, appears masked in the payment's `logs`
 (`admin-payments-get`) when it names a known payment.
+
+## Events
+
+Every status a deposit or a withdrawal reaches is published to the platform
+hooks topic (SNS, the topic api-auth publishes to), for services that need to
+react without polling. The message body is JSON with two fields and nothing
+else (no subject, no message attributes):
+
+```json
+{
+  "event": "API-HG:WITHDRAWAL:COMPLETED",
+  "payload": {
+    "id": "1842",
+    "at": "2026-12-12T20:32:09.509Z",
+    "paymentId": "3f0c0a2e-0000-4000-8000-000000000001",
+    "kind": "withdrawal",
+    "status": "completed",
+    "tenant": "root1",
+    "partyId": "p1",
+    "accountId": "42",
+    "amount": 1500.5,
+    "currency": "ARS"
+  }
+}
+```
+
+`event` is `API-HG:<KIND>:<STATUS>`, upper case:
+
+| Kind | Statuses announced |
+|---|---|
+| `DEPOSIT` | `PENDING` (the payment page is open), `UNDER_REVIEW`, `AWAITING_APPROVAL`, `COMPLETED`, `REJECTED`, `EXPIRED`, `CANCELLED`, `FAILED` |
+| `WITHDRAWAL` | `AWAITING_APPROVAL` (held for an operator), `QUEUED`, `PROCESSING`, `COMPLETED`, `REJECTED`, `CANCELLED`, `FAILED` |
+
+What a subscriber can rely on:
+
+* **At least once.** An event is kept until the topic has accepted it and is
+  sent again otherwise, within the same request or by a retry that runs every
+  minute. The same event can therefore arrive twice: `payload.id` is identical
+  on every delivery of one event; de-duplicate on it.
+* **In order per payment.** For one `paymentId`, `payload.id` only grows.
+  Events of different payments are not ordered among themselves.
+* **Status at the time of the event.** `payload.status` is the status the
+  event announces, which a later event may already have replaced; read
+  `payments-get` / `admin-payments-get` for the current state and the detail.
+* **A status can repeat.** A withdrawal the provider account could not cover
+  goes back to the queue and announces `QUEUED` again, with a new `id`.
+* **Money moved only on `COMPLETED`.** A deposit is in the balance, a
+  withdrawal has left it for good. `REJECTED`, `EXPIRED`, `CANCELLED` and
+  `FAILED` mean no money moved (a withdrawal's blocked amount is back).
+* **Nothing private.** No bank destination, payer data, note, operator
+  identity or IP is published. `amount` is in `currency`, never including a fee.
+* A withdrawal that needs no approval announces `QUEUED` directly; a deposit
+  that fails before the payment page exists announces only `FAILED`.
+
+Events are published only where the environment has a hooks topic; elsewhere
+(local runs, an environment with events switched off) nothing is sent and
+nothing is kept for later.

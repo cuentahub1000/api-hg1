@@ -216,3 +216,20 @@ Not committed, not deployed.
   (`TRANSACTION_REQUEST` for a non-payment reference) or by the re-check on
   listing. Insufficient funds answers 422 INSUFFICIENT_FUNDS. The simulator
   credits the destination account when the transfer completes.
+
+- Payment events (2026-12-12). Nothing was published before: other services
+  had to poll. Now every status a payment reaches goes to the platform hooks
+  topic (SNS) as `{ event: "API-HG:<KIND>:<STATUS>", payload }`, the topic,
+  envelope and switches (`SNS_HOOKS_TOPIC_ARN`, `USE_SNS_EVENTS`) api-auth
+  uses. Unlike api-auth (publish after the write, failure logged and lost),
+  `payment_event` is the outbox (sql/012 `published_at`): the handler wrapper,
+  the webhook and `queue-run` publish the rows their work wrote once it is
+  over, and `queue-run` sweeps every minute what was not accepted, so
+  delivery is at least once and ordered per payment; `payload.id` (the event
+  row id) is the de-duplication key the api-auth envelope lacks. Internal
+  audit steps are not published. With no topic the sweep closes the rows, so
+  switching events on later does not replay the past. Scope: deposits and
+  withdrawals; provider-account transfers and player blocks/limits publish
+  nothing. Deploy: `deploy:all` (env + `sns:Publish` on every function),
+  `migrate` (012). Open: confirm with the platform who subscribes to the hooks
+  topic and that the functions' subnets reach SNS.

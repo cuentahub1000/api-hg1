@@ -40,6 +40,7 @@ import { handler as adminProviderAccounts } from '../lambdas/admin-provider-acco
 import { handler as adminTransfersCreate } from '../lambdas/admin-transfers-create';
 import { handler as adminTransfersList } from '../lambdas/admin-transfers-list';
 import { runQueue } from '../lambdas/_domain/queue';
+import { flushEvents, sweepEvents } from '../lambdas/_domain/events';
 import { handler as webhook } from '../lambdas/webhook';
 
 const HANDLERS: Record<string, Handler> = {
@@ -166,12 +167,17 @@ async function main(): Promise<void> {
     });
   });
   server.listen(PORT, () => log.info('listening', { port: PORT, prefix: PREFIX || '/' }));
-  // What EventBridge does for the Lambda deployment: pay the withdrawal queues every minute.
+  // What EventBridge does for the Lambda deployment: every minute, pay the
+  // withdrawal queues and publish the payment events still unpublished.
   let running = false;
   const timer = setInterval(() => {
     if (running) return;
     running = true;
-    runQueue().catch((err) => log.error('queue run crashed', { err: String(err) })).finally(() => { running = false; });
+    runQueue()
+      .catch((err) => log.error('queue run crashed', { err: String(err) }))
+      .then(() => flushEvents())
+      .then(() => sweepEvents())
+      .finally(() => { running = false; });
   }, 60_000);
   const drain = () => {
     log.info('draining');

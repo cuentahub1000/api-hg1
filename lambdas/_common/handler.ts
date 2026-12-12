@@ -9,6 +9,8 @@
  *                   carries the route's feature. 403 if not.
  *   5. Body       — the handler. A thrown PaymentsError becomes its status;
  *                   anything else is a 500 with a generic message.
+ *   6. Events     — whatever the body wrote to `payment_event` is published
+ *                   (`_domain/events.ts`); a publish problem never changes the answer.
  *
  * Checks 3 and 4 can be switched off ONLY for the local sandbox
  * (`PROVIDER_MODE=mock` and `SANDBOX_SKIP_SECURITY_DB=1`), never elsewhere.
@@ -26,6 +28,7 @@ import { assertFeature } from './permissions';
 import { assertSessionValid } from './session';
 import { GENERIC_MESSAGE } from './redact';
 import { fail, ok, type Envelope } from './response';
+import { flushEvents } from '../_domain/events';
 
 export type { PaymentsEvent, SecurityContext };
 
@@ -80,6 +83,9 @@ export function paymentsHandler<T>(slug: string, run: Run<T>): (event: PaymentsE
       }
       log.error('unhandled failure', { err: String(err), stack: (err as Error)?.stack });
       return fail(new PaymentsError(GENERIC_MESSAGE));
+    } finally {
+      // A failed request may have moved a payment too (`failed`, a re-check).
+      await flushEvents();
     }
   };
 }

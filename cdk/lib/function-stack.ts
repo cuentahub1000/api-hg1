@@ -22,9 +22,10 @@ export interface FunctionStackProps extends StackProps {
  * platform VPC (it needs the provider on the internet through the NAT, the
  * wallet functions, and its own database), its log group, and an explicit
  * execution role holding exactly: its log group, the JWT / payments /
- * database secrets, the wallet invoker policy (lambda mode), and VPC ENI
- * access. The database security group gets an ingress rule from the
- * function's security group.
+ * database secrets, the wallet invoker policy (lambda mode), `sns:Publish`
+ * on the hooks topic (when one is configured), and VPC ENI access. The
+ * database security group gets an ingress rule from the function's security
+ * group.
  *
  * Every value that may change between deploys (SSM parameters) is resolved in
  * this stack's own scope, never passed in from the app, so no stack exports
@@ -41,6 +42,11 @@ export interface FunctionStackProps extends StackProps {
  * set in SSM. `migrate` has no route; the deploy script invokes it.
  * `queue-run` has no route either: an EventBridge rule invokes it on its
  * `schedule` (every minute) to pay the withdrawal queues.
+ *
+ * Every function but `migrate` may move a payment (a read re-checks a stale
+ * one), so each publishes payment events to the platform hooks topic
+ * (`SNS_HOOKS_TOPIC_ARN`, `USE_SNS_EVENTS`); `queue-run` also sends what a
+ * request left unpublished.
  */
 export class FunctionStack extends Stack {
   readonly fn: lambda.Function;
@@ -106,6 +112,12 @@ export class FunctionStack extends Stack {
       env.SECURITY_DB_NAME = StringParameter.valueForStringParameter(this, `/${cfg.envName}/ApiSecurityDatabaseName`);
       env.SECURITY_DB_SECRET_ARN = cfg.securityDbSecretName;
     }
+    // Payment events: the topic ARN is read here, at deploy, like every other parameter.
+    const snsTopicArn = cfg.snsHooksTopicParam !== '' && fn.slug !== 'migrate' ? ssm(cfg.snsHooksTopicParam) : '';
+    if (snsTopicArn !== '') {
+      env.SNS_HOOKS_TOPIC_ARN = snsTopicArn;
+      env.USE_SNS_EVENTS = process.env.USE_SNS_EVENTS || 'true';
+    }
     if (cfg.otelEndpoint !== '' || cfg.otelEndpointParam !== '') {
       env.OTEL_EXPORTER_OTLP_ENDPOINT = cfg.otelEndpoint !== '' ? cfg.otelEndpoint : ssm(cfg.otelEndpointParam);
       env.OTEL_EXPORTER_OTLP_PROTOCOL = 'http/protobuf';
@@ -135,6 +147,9 @@ export class FunctionStack extends Stack {
       resources: [cfg.jwtSecretName, cfg.paymentsSecretName, cfg.dbSecretName, ...(checksSecurity ? [cfg.authDbSecretName, cfg.securityDbSecretName] : [])].map((secretName) =>
         this.formatArn({ service: 'secretsmanager', resource: 'secret', resourceName: `${secretName}*`, arnFormat: ArnFormat.COLON_RESOURCE_NAME })),
     }));
+    if (snsTopicArn !== '') {
+      role.addToPolicy(new iam.PolicyStatement({ sid: 'PublishPaymentEvents', actions: ['sns:Publish'], resources: [snsTopicArn] }));
+    }
     if (vpc) role.addManagedPolicy(iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaVPCAccessExecutionRole'));
     if (cfg.walletMode === 'lambda' && cfg.walletInvokerPolicyParam && fn.slug !== 'migrate') {
       role.addManagedPolicy(iam.ManagedPolicy.fromManagedPolicyArn(this, 'WalletInvoke', ssm(cfg.walletInvokerPolicyParam)));
