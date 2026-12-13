@@ -233,3 +233,14 @@ Not committed, not deployed.
   nothing. Deploy: `deploy:all` (env + `sns:Publish` on every function),
   `migrate` (012). Open: confirm with the platform who subscribes to the hooks
   topic and that the functions' subnets reach SNS.
+
+- Refresh on demand (2026-12-13). `payments-refresh` (player, own payment) and
+  `admin-payments-refresh` (operator, chain subtree, role feature): POST, no
+  body, asks the provider for the payment's state now and applies it as a
+  webhook would, for a missed or refused webhook. At most one provider call
+  per payment every 10 s; a withdrawal with no provider reference keeps the
+  one-minute re-send rule. Provider failure answers 502. Feature rows for all
+  operator writes, this one included, are in
+  `sql/api-security/0001_payments_features.sql` (applied by hand, never by
+  `migrate`). Deploy: `deploy:all` (two new stacks, invoker policies), the
+  feature SQL. The front-ends do not call it yet.

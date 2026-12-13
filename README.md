@@ -92,6 +92,9 @@ caller on deposits and withdrawals; wallet calls carry the caller's JWT, the
 webhook alone uses the service `x-api-key`. Details in `LAMBDA_API.md`
 ("Security, on every call"). Feature rows to seed in api-security: one per
 operator write route in `lambdas/_routes.ts`, resource and method as listed.
+They are in `sql/api-security/0001_payments_features.sql`, applied by hand
+with `psql -f` against the api-security database (never by `migrate`: this
+service only reads that database).
 
 ### Deploying (AWS)
 

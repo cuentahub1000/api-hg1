@@ -36,6 +36,7 @@ export const ROUTES: readonly RouteSpec[] = [
   { slug: 'withdrawals-cancel', method: 'POST', resource: '/api/v1/payments/withdrawals/{id}/cancel',     audience: 'player', timeoutSec: 30 },
   { slug: 'payments-list',      method: 'GET',  resource: '/api/v1/payments',                             audience: 'player' },
   { slug: 'payments-get',       method: 'GET',  resource: '/api/v1/payments/{id}',                        audience: 'player', timeoutSec: 20 },
+  { slug: 'payments-refresh',   method: 'POST', resource: '/api/v1/payments/{id}/refresh',                audience: 'player', timeoutSec: 30 },
 
   // --- operator (back-office) -----------------------------------------
   { slug: 'admin-payments-list',    method: 'GET',  resource: '/api/v1/payments/admin/payments',              audience: 'operator' },
@@ -47,6 +48,7 @@ export const ROUTES: readonly RouteSpec[] = [
   { slug: 'admin-payments-cancel',  method: 'POST', resource: '/api/v1/payments/admin/payments/{id}/cancel',  audience: 'operator', timeoutSec: 30 },
   { slug: 'admin-reconcile',        method: 'POST', resource: '/api/v1/payments/admin/reconcile',             audience: 'operator', timeoutSec: 60 },
   { slug: 'admin-payments-resolve', method: 'POST', resource: '/api/v1/payments/admin/payments/{id}/resolve', audience: 'operator', timeoutSec: 30 },
+  { slug: 'admin-payments-refresh', method: 'POST', resource: '/api/v1/payments/admin/payments/{id}/refresh', audience: 'operator', timeoutSec: 30 },
 
   // --- operator: withdrawal queue ---------------------------------------
   { slug: 'admin-queue-list',          method: 'GET',  resource: '/api/v1/payments/admin/withdrawals/queue',          audience: 'operator', timeoutSec: 20 },

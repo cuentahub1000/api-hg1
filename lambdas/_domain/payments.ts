@@ -134,6 +134,35 @@ export async function getForOperator(ctx: SecurityContext, id: string): Promise<
   return { payment: adminView(row), events: events.map((e) => ({ at: e.at, actor: e.actor, actorName: e.actor_name, type: e.type, data: e.data })), logs };
 }
 
+/** A refresh asks the provider at most this often per payment; sooner, the row is answered as it is. */
+const REFRESH_MIN_MS = 10_000;
+
+/**
+ * On demand: ask the provider now for the state of one open payment and apply
+ * it, for when a webhook was missed or refused. The caller's scope is applied
+ * by `rowFor` before anything else. A provider failure is the caller's answer
+ * (it asked for the provider's word), unlike the silent re-check on read.
+ */
+async function refresh(row: PaymentRow): Promise<PaymentRow> {
+  if (isFinal(row.status)) return row;
+  // No reference yet: the re-check re-sends the transfer request, so it waits
+  // until the first request can no longer be on its way.
+  if (row.kind === 'withdrawal' && !row.p_ref) return recheckIfStale(row);
+  if (Date.now() - Date.parse(row.updated_at) < REFRESH_MIN_MS) return row;
+  return (await recheck(row)) ?? row;
+}
+
+/** The player's own payment (party from the token), refreshed. */
+export async function refreshForPlayer(ctx: SecurityContext, id: string): Promise<PaymentView> {
+  return playerView(await refresh(await rowFor(id, { partyId: ctx.partyId })));
+}
+
+/** A payment of the operator's chain subtree, refreshed; outside it, a 404. */
+export async function refreshForOperator(ctx: SecurityContext, id: string): Promise<PaymentAdminView> {
+  if (!ctx.fullChain) throw new NotFoundError('Payment not found'); // never an unscoped lookup
+  return adminView(await refresh(await rowFor(id, { fullChain: ctx.fullChain })));
+}
+
 /**
  * Operator scope for the per-player endpoints. Rules are per tenant, so the
  * answer is always the operator's own tenant; the party must sit inside the
@@ -413,17 +442,19 @@ export async function resolveWithdrawal(ctx: SecurityContext, id: string, input:
 async function completeDeposit(row: PaymentRow, actor: string, note: string | null): Promise<PaymentRow> {
   const reference = `pay-${row.id}`;
   let operationId = row.wallet_operation_id;
+  // The lock is against other writers, not against this function's own step below.
+  let version = row.version;
   if (!operationId) {
     const created = await wallet.createOrFind({ kind: 'deposit', accountId: row.account_id, amount: Number(row.amount), externalReference: reference }, SERVICE);
     operationId = created.identifier;
-    await patch(row.id, { wallet_operation_id: operationId, wallet_status: created.status });
+    version = (await patch(row.id, { wallet_operation_id: operationId, wallet_status: created.status }, version)).version;
     await addEvent(db, row.id, 'system', 'wallet_created', { operation: operationId });
   }
   const op = await wallet.ensureTransition(operationId, 'COMPLETE', reference, SERVICE);
   const updated = await patch(row.id, {
     status: 'completed', wallet_status: op.status, completed: true, note,
     ...(actor.startsWith('operator:') ? { decided_by: actor.slice('operator:'.length) } : {}),
-  }, row.version);
+  }, version);
   await addEvent(db, row.id, actor, 'completed', { operation: op.identifier });
   return updated;
 }
@@ -584,7 +615,8 @@ export async function applyPayout(ref: string, status: string, actor: 'provider'
   // before the wallet or the row was updated; every step is idempotent.
   if (mapped === null && status.toUpperCase() === (row.p_status ?? '').toUpperCase()) return row;
   await setProviderStatus(row.id, status, extra);
-  if (extra?.fee !== undefined && extra.fee !== null) await patch(row.id, { fee: extra.fee });
+  // The fee write moves the version; what follows must lock on the row as it is now.
+  const current = extra?.fee !== undefined && extra.fee !== null ? await patch(row.id, { fee: extra.fee }) : row;
   switch (mapped) {
     case 'done': {
       if (!row.wallet_operation_id) throw new UpstreamError('wallet', 500);
@@ -593,8 +625,8 @@ export async function applyPayout(ref: string, status: string, actor: 'provider'
       await addEvent(db, row.id, actor, 'completed', { operation: op.identifier });
       return r;
     }
-    case 'failed': return release(row, 'failed', actor, null, undefined, extra?.errorCode ?? 'PROVIDER_ERROR');
-    case 'cancelled': return release(row, 'cancelled', actor, null);
+    case 'failed': return release(current, 'failed', actor, null, undefined, extra?.errorCode ?? 'PROVIDER_ERROR');
+    case 'cancelled': return release(current, 'cancelled', actor, null);
     default: return (await rowById(row.id))!; // still on its way
   }
 }

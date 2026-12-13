@@ -68,6 +68,7 @@ generic "There was an error processing the request".
 | `withdrawals-cancel` | `/api/v1/payments/withdrawals/{id}/cancel` | POST | player |
 | `payments-list` | `/api/v1/payments` | GET | player |
 | `payments-get` | `/api/v1/payments/{id}` | GET | player |
+| `payments-refresh` | `/api/v1/payments/{id}/refresh` | POST | player |
 | `admin-payments-list` | `/api/v1/payments/admin/payments` | GET | operator |
 | `admin-payments-get` | `/api/v1/payments/admin/payments/{id}` | GET | operator |
 | `admin-payments-approve` | `/api/v1/payments/admin/payments/{id}/approve` | POST | operator |
@@ -77,6 +78,7 @@ generic "There was an error processing the request".
 | `admin-payments-cancel` | `/api/v1/payments/admin/payments/{id}/cancel` | POST | operator |
 | `admin-reconcile` | `/api/v1/payments/admin/reconcile` | POST | operator |
 | `admin-payments-resolve` | `/api/v1/payments/admin/payments/{id}/resolve` | POST | operator |
+| `admin-payments-refresh` | `/api/v1/payments/admin/payments/{id}/refresh` | POST | operator |
 | `admin-queue-list` | `/api/v1/payments/admin/withdrawals/queue` | GET | operator |
 | `admin-queue-run` | `/api/v1/payments/admin/withdrawals/queue/run` | POST | operator |
 | `admin-payments-prioritize` | `/api/v1/payments/admin/payments/{id}/priority` | PUT | operator |
@@ -306,6 +308,17 @@ The player's own payment, 404 otherwise. A `pending` deposit older than a
 minute is re-checked with the provider on read, so a missed webhook still
 resolves when the player looks.
 
+### `payments-refresh` — POST `/api/v1/payments/{id}/refresh`
+
+The player's own payment (404 otherwise) after asking the provider for its
+current state now, for when a webhook was missed or refused. No body. An open
+deposit or a `processing` withdrawal is read at the provider and the answer
+applied exactly as a webhook would be; a final payment is returned as it is.
+The provider is asked at most once every 10 seconds per payment (sooner, the
+stored state is returned), and a withdrawal that has no provider reference
+yet follows the one-minute rule of `payments-get`. If the provider cannot be
+reached the call fails with 502 and nothing changes. Returns the `Payment`.
+
 ## Operator endpoints
 
 All rows are scoped to the caller's chain subtree; a payment of a party
@@ -428,6 +441,12 @@ Re-checks with the provider every open payment of the caller's subtree that
 has not changed for 10 minutes, and re-sends the transfer request of every
 `processing` withdrawal that has no provider reference yet.
 `{ "checked": 12, "updated": 3 }`.
+
+### `admin-payments-refresh` — POST `.../{id}/refresh`
+
+`payments-refresh` for the operator: any payment of the caller's chain
+subtree (404 outside it), same rules, no body. Needs the role feature, like
+every operator write. Returns the `Payment` with the operator fields.
 
 ### `admin-payments-resolve` — POST `.../{id}/resolve`
 

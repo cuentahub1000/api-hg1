@@ -20,6 +20,7 @@ import { handler as withdrawalsCreate } from '../lambdas/withdrawals-create';
 import { handler as withdrawalsCancel } from '../lambdas/withdrawals-cancel';
 import { handler as paymentsList } from '../lambdas/payments-list';
 import { handler as paymentsGet } from '../lambdas/payments-get';
+import { handler as paymentsRefresh } from '../lambdas/payments-refresh';
 import { handler as adminPaymentsList } from '../lambdas/admin-payments-list';
 import { handler as adminPaymentsGet } from '../lambdas/admin-payments-get';
 import { handler as adminPaymentsApprove } from '../lambdas/admin-payments-approve';
@@ -33,6 +34,7 @@ import { handler as adminPlayerLimitsUpdate } from '../lambdas/admin-player-limi
 import { handler as adminPlayerBlock } from '../lambdas/admin-player-block';
 import { handler as adminPlayerUnblock } from '../lambdas/admin-player-unblock';
 import { handler as adminPaymentsResolve } from '../lambdas/admin-payments-resolve';
+import { handler as adminPaymentsRefresh } from '../lambdas/admin-payments-refresh';
 import { handler as adminQueueList } from '../lambdas/admin-queue-list';
 import { handler as adminQueueRun } from '../lambdas/admin-queue-run';
 import { handler as adminPaymentsPrioritize } from '../lambdas/admin-payments-prioritize';
@@ -49,6 +51,7 @@ const HANDLERS: Record<string, Handler> = {
   'withdrawals-cancel': withdrawalsCancel as Handler,
   'payments-list': paymentsList as Handler,
   'payments-get': paymentsGet as Handler,
+  'payments-refresh': paymentsRefresh as Handler,
   'admin-payments-list': adminPaymentsList as Handler,
   'admin-payments-get': adminPaymentsGet as Handler,
   'admin-payments-approve': adminPaymentsApprove as Handler,
@@ -62,6 +65,7 @@ const HANDLERS: Record<string, Handler> = {
   'admin-player-block': adminPlayerBlock as Handler,
   'admin-player-unblock': adminPlayerUnblock as Handler,
   'admin-payments-resolve': adminPaymentsResolve as Handler,
+  'admin-payments-refresh': adminPaymentsRefresh as Handler,
   'admin-queue-list': adminQueueList as Handler,
   'admin-queue-run': adminQueueRun as Handler,
   'admin-payments-prioritize': adminPaymentsPrioritize as Handler,

@@ -40,6 +40,8 @@
     "deploy:admin-player-block": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminPlayerBlock -c config=$envName",
     "deploy:admin-player-unblock": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminPlayerUnblock -c config=$envName",
     "deploy:admin-payments-resolve": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminPaymentsResolve -c config=$envName",
+    "deploy:admin-payments-refresh": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminPaymentsRefresh -c config=$envName",
+    "deploy:payments-refresh": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgPaymentsRefresh -c config=$envName",
     "deploy:admin-queue-list": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminQueueList -c config=$envName",
     "deploy:admin-queue-run": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminQueueRun -c config=$envName",
     "deploy:admin-payments-prioritize": "cdk deploy ${envName:?Set envName=<env> first}-ApiHgAdminPaymentsPrioritize -c config=$envName",

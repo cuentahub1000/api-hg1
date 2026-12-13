@@ -15,6 +15,9 @@ describe('router', () => {
     assert.equal(slugOf('GET', '/api/v1/payments')?.route.spec.slug, 'payments-list');
     assert.equal(slugOf('GET', '/api/v1/payments/abc')?.route.spec.slug, 'payments-get');
     assert.equal(slugOf('GET', '/api/v1/payments/admin/settings')?.route.spec.slug, 'admin-settings-get');
+    assert.equal(slugOf('POST', '/api/v1/payments/abc/refresh')?.route.spec.slug, 'payments-refresh');
+    assert.equal(slugOf('POST', '/api/v1/payments/admin/payments/abc/refresh')?.route.spec.slug, 'admin-payments-refresh');
+    assert.equal(slugOf('POST', '/api/v1/payments/admin/reconcile')?.route.spec.slug, 'admin-reconcile');
   });
   it('reports method mismatch and unknown paths', () => {
     assert.equal(match(routes, 'DELETE', '/api/v1/payments'), 'method');
