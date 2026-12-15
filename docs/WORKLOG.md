@@ -244,3 +244,13 @@ Not committed, not deployed.
   `sql/api-security/0001_payments_features.sql` (applied by hand, never by
   `migrate`). Deploy: `deploy:all` (two new stacks, invoker policies), the
   feature SQL. The front-ends do not call it yet.
+
+- Paid amount (2026-12-15). A deposit asked for 10000 was paid with 20000 and
+  credited 10000: the amount in the provider's confirmation was not read. Now,
+  for any provider, `applyCheckout` takes the paid amount when the
+  confirmation carries one: `payment.amount` becomes it (hold check, wallet
+  credit, views and the published event follow), `note` records
+  `Paid X, requested Y`, history entry `amount_adjusted`. No schema change, no
+  new field in the payment object. Only the webhook passes the amount; the
+  re-check does not, until it is confirmed that the provider's checkout read
+  returns the paid amount and not the requested one.

@@ -207,6 +207,7 @@ interface Patch {
   error_code?: string | null;
   priority?: number;
   completed?: boolean;
+  amount?: string;
 }
 
 /** UPDATE the payment row; with `expectVersion` it is an optimistic lock (0 rows = 409). */
@@ -452,7 +453,7 @@ async function completeDeposit(row: PaymentRow, actor: string, note: string | nu
   }
   const op = await wallet.ensureTransition(operationId, 'COMPLETE', reference, SERVICE);
   const updated = await patch(row.id, {
-    status: 'completed', wallet_status: op.status, completed: true, note,
+    status: 'completed', wallet_status: op.status, completed: true, note: note ?? row.note,
     ...(actor.startsWith('operator:') ? { decided_by: actor.slice('operator:'.length) } : {}),
   }, version);
   await addEvent(db, row.id, actor, 'completed', { operation: op.identifier });
@@ -564,10 +565,16 @@ export async function adoptPayoutRef(paymentId: string, ref: string): Promise<bo
   return true;
 }
 
-/** Apply a provider checkout status to a deposit (webhook or re-check). */
-export async function applyCheckout(ref: string, status: string, actor: 'provider' | 'system', extra?: Record<string, unknown>): Promise<PaymentRow | null> {
+/**
+ * Apply a provider checkout status to a deposit (webhook or re-check).
+ * `paidAmount` is what the provider says it received, when it says so: a
+ * payer can send more or less than the deposit asked for, with any provider.
+ * A paid deposit then takes that amount (and is credited with it); the one
+ * first asked for stays in the note and in the history.
+ */
+export async function applyCheckout(ref: string, status: string, actor: 'provider' | 'system', extra?: Record<string, unknown>, paidAmount?: number | null): Promise<PaymentRow | null> {
   const prov = await provider();
-  const row = await rowByProviderRef(prov.name, ref, 'deposit');
+  let row = await rowByProviderRef(prov.name, ref, 'deposit');
   if (!row) { log.warn('checkout for unknown payment', { ref, status }); return null; }
   if (isFinal(row.status)) return row;
   const mapped = prov.mapCheckoutStatus(status);
@@ -580,6 +587,14 @@ export async function applyCheckout(ref: string, status: string, actor: 'provide
   await setProviderStatus(row.id, status, extra);
   switch (mapped) {
     case 'paid': {
+      // Before the hold check and the credit, which both read the row's
+      // amount. Never once the wallet operation exists: it carries the amount.
+      const paid = typeof paidAmount === 'number' && Number.isFinite(paidAmount) && paidAmount > 0 ? moneyParam(paidAmount) : null;
+      const current = moneyParam(Number(row.amount));
+      if (paid !== null && paid !== current && !row.wallet_operation_id) {
+        row = await patch(row.id, { amount: paid, note: `Paid ${paid}, requested ${current}` });
+        await addEvent(db, row.id, actor, 'amount_adjusted', { requested: Number(current), paid: Number(paid) });
+      }
       if (row.status === 'awaiting_approval') return row;
       const settings = await getSettings(row.tenant);
       if (needsHold('deposit', Number(row.amount), settings)) {

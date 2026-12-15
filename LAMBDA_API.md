@@ -148,6 +148,15 @@ completed in one step once the provider confirms the payment, so a pending,
 expired or cancelled deposit leaves no trace in the wallet. With `holdDeposits` off (and the amount under
 `holdDepositsAbove`, when set) a paid deposit goes straight to `completed`.
 
+**A deposit is worth what the provider confirms.** The payer can send more or
+less than the deposit asked for, with any provider. When the provider's
+confirmation carries a paid amount different from the payment's, `amount`
+becomes the paid amount before the hold check and the wallet credit, `note`
+says `Paid 20000.00, requested 10000.00` (an operator's own note on approval
+replaces it), and the history gets an `amount_adjusted` entry
+`{ requested, paid }`. A confirmation without an amount, or with the same one,
+changes nothing.
+
 ### Withdrawal lifecycle
 
 ```

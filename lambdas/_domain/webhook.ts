@@ -88,7 +88,8 @@ async function process(rawBody: string, signatureHeader: string | undefined, tra
     }
     if (topic === 'CHECKOUT' && ref) {
       const status = str(body.status) || eventType.replace(/^checkout\./, '');
-      await applyCheckout(ref, status, 'provider', { eventType, transactionId: body.transactionId ?? null });
+      const paid = Number(body.amount);
+      await applyCheckout(ref, status, 'provider', { eventType, transactionId: body.transactionId ?? null }, Number.isFinite(paid) ? paid : null);
       handled = `checkout:${status}`;
     } else if (topic === 'TRANSACTION_REQUEST' && ref) {
       const status = str(body.status);

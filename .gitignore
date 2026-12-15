@@ -12,3 +12,4 @@ local/dist/
 local/shim.log
 local/hg-sim/state.json
 local/hg-sim.log
+resume.sh
